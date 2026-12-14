@@ -173,12 +173,11 @@
     },
     "host_key_changed": {
       "title": "Host key of SSH host {name} changed",
-      "description": "{target} presents a host key other than the pinned one since {since}, so no commands run on it.\n\nPinned: `{pinned}`\nPresented: `{fingerprint}`\n\nThis is expected while the host boots with another SSH server, for example in the initrd before the disk is unlocked; the repair then closes by itself once the host presents the pinned key again. If the host key changed on purpose, pin the new one.",
       "fix_flow": {
         "step": {
           "confirm": {
             "title": "Pin the new host key of {name}",
-            "description": "Only pin this key if you know why it changed:\n\n`{fingerprint}`\n\nThe key is checked again before it is pinned."
+            "description": "{target} presents a host key other than the pinned one since {since}, so no commands run on it.\n\nPinned: `{pinned}`\nPresented: `{fingerprint}`\n\nThis is expected while the host boots with another SSH server, for example in the initrd before the disk is unlocked; this repair then closes by itself once the host presents the pinned key again.\n\nOnly submit to pin the presented key if you know why it changed. The key is checked again before it is pinned."
           }
         },
         "abort": {

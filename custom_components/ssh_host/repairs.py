@@ -8,18 +8,20 @@ import voluptuous as vol
 from homeassistant import data_entry_flow
 from homeassistant.components.repairs import RepairsFlow
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import issue_registry as ir
 
 from .client import SshHostError, async_fetch_host_key, fingerprint
-from .const import CONF_JUMP_HOST, CONF_KNOWN_HOSTS
+from .const import CONF_JUMP_HOST, CONF_KNOWN_HOSTS, DOMAIN
 from .lookup import async_get_ssh_host
 
 
 class PinHostKeyFlow(RepairsFlow):
     """Replace the pinned host key with the one the host presents now."""
 
-    def __init__(self, data: dict[str, Any]) -> None:
+    def __init__(self, data: dict[str, Any], placeholders: dict[str, str]) -> None:
         self._entry_id: str = data["entry_id"]
         self._line: str = data["known_hosts"]
+        self._placeholders = placeholders
 
     async def async_step_init(
         self, user_input: dict[str, str] | None = None
@@ -32,7 +34,14 @@ class PinHostKeyFlow(RepairsFlow):
         entry = self.hass.config_entries.async_get_entry(self._entry_id)
         if entry is None:
             return self.async_abort(reason="entry_removed")
-        placeholders = {"name": entry.title, "fingerprint": fingerprint(self._line)}
+        placeholders = {
+            "target": "",
+            "since": "",
+            "pinned": "",
+            **self._placeholders,
+            "name": entry.title,
+            "fingerprint": fingerprint(self._line),
+        }
         if user_input is None:
             return self.async_show_form(
                 step_id="confirm", data_schema=vol.Schema({}), description_placeholders=placeholders
@@ -67,4 +76,6 @@ async def async_create_fix_flow(
     hass: HomeAssistant, issue_id: str, data: dict[str, Any] | None
 ) -> RepairsFlow:
     """Return the fix flow of a repair."""
-    return PinHostKeyFlow(data or {})
+    issue = ir.async_get(hass).async_get_issue(DOMAIN, issue_id)
+    placeholders = dict(issue.translation_placeholders or {}) if issue else {}
+    return PinHostKeyFlow(data or {}, placeholders)
