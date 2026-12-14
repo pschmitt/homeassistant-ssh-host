@@ -106,11 +106,7 @@
       "fields": {
         "device_id": {
           "name": "SSH host",
-          "description": "The SSH host device to run the command on."
-        },
-        "config_entry_id": {
-          "name": "SSH host entry",
-          "description": "Alternative to the device: the SSH host config entry."
+          "description": "The SSH Host device to run the command on. Leave empty to use Host instead."
         },
         "command": {
           "name": "Command",

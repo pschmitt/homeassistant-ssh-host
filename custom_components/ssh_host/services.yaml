@@ -4,10 +4,6 @@ execute:
       selector:
         device:
           integration: ssh_host
-    config_entry_id:
-      selector:
-        config_entry:
-          integration: ssh_host
     host:
       example: "pi@raspberry.lan"
       selector:
