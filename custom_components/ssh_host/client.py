@@ -153,6 +153,17 @@ class SshHostConfig:
         return self.host if self.port == DEFAULT_PORT else f"[{self.host}]:{self.port}"
 
 
+# Pin the strongest key type the server offers rather than asyncssh's default pick.
+HOST_KEY_PREFERENCE = [
+    "ssh-ed25519",
+    "ecdsa-sha2-nistp521",
+    "ecdsa-sha2-nistp384",
+    "ecdsa-sha2-nistp256",
+    "rsa-sha2-512",
+    "rsa-sha2-256",
+    "ssh-rsa",
+]
+
 JumpResolver = Callable[[str], "SshHost"]
 
 
@@ -393,7 +404,11 @@ async def async_fetch_host_key(
 ) -> str:
     """Return a known_hosts line with the server's current host key."""
     pattern = host if port == DEFAULT_PORT else f"[{host}]:{port}"
-    kwargs: dict[str, Any] = {"port": port, "config": None}
+    kwargs: dict[str, Any] = {
+        "port": port,
+        "config": None,
+        "server_host_key_algs": HOST_KEY_PREFERENCE,
+    }
     if tunnel is not None:
         kwargs["tunnel"] = tunnel
     try:

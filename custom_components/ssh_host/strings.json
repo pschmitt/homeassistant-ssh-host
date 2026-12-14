@@ -78,12 +78,12 @@
   "entity": {
     "binary_sensor": {
       "reachable": {
-        "name": "Reachable"
+        "name": "SSH"
       }
     },
     "sensor": {
       "command_latency": {
-        "name": "Command latency"
+        "name": "SSH latency"
       }
     }
   },
