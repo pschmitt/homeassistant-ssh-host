@@ -231,7 +231,7 @@ class SshHostConfigFlow(ConfigFlow, domain=DOMAIN):
                 self._abort_if_unique_id_mismatch(reason="wrong_host")
                 if self._pending:
                     return await self.async_step_confirm_host_key()
-                return self.async_update_reload_and_abort(entry, title=self._title(data), data=data)
+                return self.async_update_and_abort(entry, title=self._title(data), data=data)
         return self.async_show_form(
             step_id="reconfigure",
             data_schema=_schema(user_input or dict(entry.data), reconfigure=True),
@@ -256,7 +256,7 @@ class SshHostConfigFlow(ConfigFlow, domain=DOMAIN):
                 errors["base"] = "cannot_connect"
             if not errors:
                 if self.source == "reconfigure":
-                    return self.async_update_reload_and_abort(
+                    return self.async_update_and_abort(
                         self._get_reconfigure_entry(), title=self._title(data), data=data
                     )
                 return self.async_create_entry(title=self._title(data), data=data)
