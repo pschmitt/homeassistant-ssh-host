@@ -55,6 +55,25 @@ Pick the device in the action editor instead of typing its id.
 | --- | --- |
 | [Using SSH Host from other integrations](docs/developers.md) | Python API, config flow selector and fallback to own settings |
 
+## Nix
+
+The flake packages the integration for NixOS. Add it to
+`services.home-assistant.customComponents`:
+
+```nix
+{
+  inputs.ssh-host.url = "github:pschmitt/homeassistant-ssh-host";
+
+  # in a NixOS module
+  services.home-assistant.customComponents = [
+    inputs.ssh-host.packages.${pkgs.stdenv.hostPlatform.system}.ssh_host
+  ];
+}
+```
+
+Or apply `inputs.ssh-host.overlays.default` and use
+`pkgs.home-assistant-custom-components.ssh_host`.
+
 ## License
 
 GPL-3.0-only. See [LICENSE](LICENSE).
