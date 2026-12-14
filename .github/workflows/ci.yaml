@@ -1,0 +1,19 @@
+name: CI
+on:
+  push:
+  pull_request:
+  schedule:
+    - cron: "0 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  hassfest:
+    name: Hassfest
+    uses: pschmitt/ci-workflows/.github/workflows/home-assistant-hassfest.yaml@main
+
+  ruff:
+    name: Ruff
+    uses: pschmitt/ci-workflows/.github/workflows/home-assistant-ruff.yaml@main

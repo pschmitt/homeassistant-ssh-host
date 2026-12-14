@@ -1,0 +1,22 @@
+{
+  "entity": {
+    "binary_sensor": {
+      "reachable": {
+        "default": "mdi:lan-disconnect",
+        "state": {
+          "on": "mdi:ssh"
+        }
+      }
+    },
+    "sensor": {
+      "command_latency": {
+        "default": "mdi:timer-outline"
+      }
+    }
+  },
+  "services": {
+    "execute": {
+      "service": "mdi:console"
+    }
+  }
+}

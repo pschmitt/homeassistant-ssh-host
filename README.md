@@ -1,0 +1,60 @@
+<div align="center">
+  <img src="assets/logo.png" width="128" alt="SSH Host logo">
+
+  [![Open this integration in Home Assistant Marketplace](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=pschmitt&repository=homeassistant-ssh-host&category=integration)
+</div>
+
+<h1 align="center">SSH Host</h1>
+
+<p align="center">
+  Set up SSH hosts once in Home Assistant and let automations and other
+  integrations run commands on them without their own host, user or key.
+</p>
+
+## Features
+
+- **One device per host**: host, port, user and a private key file, a pasted
+  key or a password are stored once, in a config entry.
+- **Pinned host keys**: the host key is shown for you to accept on setup and
+  checked on every connection after that.
+- **Jump hosts**: connect through another SSH host, like `ProxyJump`.
+- **Shared connection**: one asyncssh connection per host, opened on first use
+  and reopened after it drops.
+- **`ssh_host.execute` action**: runs a command, optionally with standard
+  input, and returns `stdout`, `stderr` and `exit_status`.
+- **Health entities**: a reachability binary sensor and a command latency
+  sensor per host.
+- **API for other integrations**: run commands or forward ports through a
+  host the user picks. See [docs/developers.md](docs/developers.md).
+
+## Install
+
+Use the badge above, or add `https://github.com/pschmitt/homeassistant-ssh-host`
+as a custom repository of type *Integration* in HACS. Restart Home Assistant,
+then add **SSH Host** under *Settings > Devices & services*.
+
+The private key file must be readable inside Home Assistant, for example
+`/config/.ssh/id_ed25519`.
+
+## Quick start
+
+```yaml
+action: ssh_host.execute
+data:
+  device_id: 0123456789abcdef0123456789abcdef  # the SSH host device
+  command: uptime                              # any shell command
+  timeout: 30                                  # seconds
+response_variable: result                      # result.stdout, result.exit_status
+```
+
+Pick the device in the action editor instead of typing its id.
+
+## Documentation
+
+| Topic | |
+| --- | --- |
+| [Using SSH Host from other integrations](docs/developers.md) | Python API, config flow selector and fallback to own settings |
+
+## License
+
+GPL-3.0-only. See [LICENSE](LICENSE).

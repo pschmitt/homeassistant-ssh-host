@@ -1,0 +1,122 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Add an SSH host",
+        "description": "Other integrations can use this host instead of their own SSH settings.",
+        "data": {
+          "name": "Name",
+          "host": "Host",
+          "port": "Port",
+          "username": "User",
+          "key_path": "Private key file",
+          "private_key": "Private key",
+          "passphrase": "Key passphrase",
+          "password": "Password",
+          "verify_host_key": "Verify the host key",
+          "known_hosts": "Pinned host key (known_hosts format)",
+          "jump_host": "Jump host"
+        },
+        "data_description": {
+          "name": "Shown as the device name. Defaults to user@host.",
+          "host": "Host name or IP address.",
+          "key_path": "Path of an OpenSSH private key readable by Home Assistant, for example /config/.ssh/id_ed25519.",
+          "private_key": "Paste a private key instead of using a file.",
+          "passphrase": "Only for an encrypted key.",
+          "password": "Password login, used when no key is accepted.",
+          "verify_host_key": "Strongly recommended. When no key is pinned, the host's current key is shown for you to accept.",
+          "known_hosts": "Leave empty to fetch and pin the current host key.",
+          "jump_host": "Connect through another SSH host (like ProxyJump)."
+        }
+      },
+      "reconfigure": {
+        "title": "Reconfigure SSH host",
+        "data": {
+          "name": "Name",
+          "host": "Host",
+          "port": "Port",
+          "username": "User",
+          "key_path": "Private key file",
+          "private_key": "Private key",
+          "passphrase": "Key passphrase",
+          "password": "Password",
+          "verify_host_key": "Verify the host key",
+          "known_hosts": "Pinned host key (known_hosts format)",
+          "jump_host": "Jump host"
+        },
+        "data_description": {
+          "name": "Shown as the device name. Defaults to user@host.",
+          "host": "Host name or IP address.",
+          "key_path": "Path of an OpenSSH private key readable by Home Assistant, for example /config/.ssh/id_ed25519.",
+          "private_key": "Leave empty to keep the stored key.",
+          "passphrase": "Leave empty to keep the stored passphrase.",
+          "password": "Leave empty to keep the stored password.",
+          "verify_host_key": "Strongly recommended. When no key is pinned, the host's current key is shown for you to accept.",
+          "known_hosts": "Leave empty to fetch and pin the current host key.",
+          "jump_host": "Connect through another SSH host (like ProxyJump)."
+        }
+      },
+      "confirm_host_key": {
+        "title": "Trust this host key?",
+        "description": "{host} presented this host key:\n\n`{fingerprint}`\n\nCompare it with `ssh-keygen -lf /etc/ssh/ssh_host_*_key.pub` on the host. Submit to pin it; later connections fail if it changes."
+      }
+    },
+    "error": {
+      "cannot_connect": "Cannot connect to the host.",
+      "invalid_auth": "The host rejected the credentials, or the private key cannot be read.",
+      "host_key_mismatch": "The host key does not match the pinned key.",
+      "timeout": "The connection timed out.",
+      "no_credentials": "Give a private key file, a private key or a password.",
+      "jump_host_not_loaded": "The jump host is not set up or not loaded."
+    },
+    "abort": {
+      "already_configured": "This host and user are already set up.",
+      "reconfigure_successful": "The SSH host was updated.",
+      "wrong_host": "This host and user already belong to another entry."
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "reachable": {
+        "name": "Reachable"
+      }
+    },
+    "sensor": {
+      "command_latency": {
+        "name": "Command latency"
+      }
+    }
+  },
+  "services": {
+    "execute": {
+      "name": "Execute command",
+      "description": "Runs a command on an SSH host and returns stdout, stderr and the exit status.",
+      "fields": {
+        "device_id": {
+          "name": "SSH host",
+          "description": "The SSH host device to run the command on."
+        },
+        "config_entry_id": {
+          "name": "SSH host entry",
+          "description": "Alternative to the device: the SSH host config entry."
+        },
+        "command": {
+          "name": "Command",
+          "description": "Shell command to run on the host."
+        },
+        "stdin": {
+          "name": "Standard input",
+          "description": "Text passed to the command's standard input."
+        },
+        "timeout": {
+          "name": "Timeout",
+          "description": "Seconds before the command is aborted."
+        },
+        "check": {
+          "name": "Fail on error",
+          "description": "Raise an error when the command exits with a non-zero status."
+        }
+      }
+    }
+  }
+}
