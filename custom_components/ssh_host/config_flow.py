@@ -36,8 +36,10 @@ from .client import (
     SshHostTimeoutError,
     async_fetch_host_key,
     fingerprint,
+    parse_hosts,
 )
 from .const import (
+    CONF_FALLBACK_HOSTS,
     CONF_HEALTH_CHECK_COMMAND,
     CONF_HEALTH_CHECK_INTERVAL,
     CONF_HEALTH_CHECK_MODE,
@@ -98,6 +100,9 @@ def _schema(defaults: dict[str, Any], *, reconfigure: bool = False) -> vol.Schem
                 CONF_VERIFY_HOST_KEY, default=defaults.get(CONF_VERIFY_HOST_KEY, True)
             ): BooleanSelector(),
             vol.Optional(CONF_KNOWN_HOSTS, **_suggested(defaults, CONF_KNOWN_HOSTS)): MULTILINE,
+            vol.Optional(CONF_FALLBACK_HOSTS, **_suggested(defaults, CONF_FALLBACK_HOSTS)): (
+                TextSelector(TextSelectorConfig(multiple=True))
+            ),
             vol.Optional(CONF_JUMP_HOST, **_suggested(defaults, CONF_JUMP_HOST)): (
                 ConfigEntrySelector(ConfigEntrySelectorConfig(integration=DOMAIN))
             ),
@@ -111,6 +116,7 @@ def _clean(user_input: dict[str, Any], previous: dict[str, Any] | None = None) -
     data[CONF_HOST] = data[CONF_HOST].strip()
     data[CONF_PORT] = int(data[CONF_PORT])
     data[CONF_USERNAME] = data[CONF_USERNAME].strip()
+    data[CONF_FALLBACK_HOSTS] = parse_hosts(data.get(CONF_FALLBACK_HOSTS))
     if previous:
         for key in SECRET_KEYS:
             if key not in data and previous.get(key):
@@ -161,7 +167,10 @@ class SshHostConfigFlow(ConfigFlow, domain=DOMAIN):
         try:
             if data[CONF_VERIFY_HOST_KEY] and not data.get(CONF_KNOWN_HOSTS):
                 line = await async_fetch_host_key(
-                    data[CONF_HOST], data[CONF_PORT], tunnel=await self._async_tunnel(data)
+                    data[CONF_HOST],
+                    data[CONF_PORT],
+                    tunnel=await self._async_tunnel(data),
+                    fallbacks=parse_hosts(data.get(CONF_FALLBACK_HOSTS)),
                 )
                 self._pending = {**data, CONF_KNOWN_HOSTS: line}
                 return data, errors

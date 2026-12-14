@@ -284,7 +284,9 @@ class SshHostCoordinator(DataUpdateCoordinator[SshHostHealth]):
         try:
             if cfg.jump_host and self.host._jump_resolver is not None:
                 tunnel = await self.host._jump_resolver(cfg.jump_host).async_get_connection()
-            return await async_fetch_host_key(cfg.host, cfg.port, tunnel=tunnel)
+            return await async_fetch_host_key(
+                cfg.host, cfg.port, tunnel=tunnel, fallbacks=cfg.fallback_hosts
+            )
         except SshHostError as err:
             _LOGGER.debug("%s: cannot fetch the presented host key: %s", cfg.label, err)
             return None

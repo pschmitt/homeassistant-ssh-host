@@ -12,6 +12,8 @@ CONF_PASSPHRASE: Final = "passphrase"
 CONF_KNOWN_HOSTS: Final = "known_hosts"
 CONF_VERIFY_HOST_KEY: Final = "verify_host_key"
 CONF_JUMP_HOST: Final = "jump_host"
+# Other addresses of the same machine, tried in order when the host fails.
+CONF_FALLBACK_HOSTS: Final = "fallback_hosts"
 CONF_CONNECT_TIMEOUT: Final = "connect_timeout"
 CONF_KEEPALIVE: Final = "keepalive"
 

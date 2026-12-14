@@ -18,6 +18,9 @@
 - **Pinned host keys**: the host key is shown for you to accept on setup and
   checked on every connection after that.
 - **Jump hosts**: connect through another SSH host, like `ProxyJump`.
+- **Fallback hosts**: other addresses of the same machine, such as a VPN
+  address, tried in order when the host fails. The pinned host key applies to
+  all of them, and the address that worked last is tried first.
 - **Shared connection**: one asyncssh connection per host, opened on first use
   and reopened after it drops.
 - **`ssh_host.execute` action**: runs a command, optionally with standard

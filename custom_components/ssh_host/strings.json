@@ -15,6 +15,7 @@
           "password": "Password",
           "verify_host_key": "Verify the host key",
           "known_hosts": "Pinned host key (known_hosts format)",
+          "fallback_hosts": "Fallback hosts",
           "jump_host": "Jump host"
         },
         "data_description": {
@@ -26,7 +27,8 @@
           "password": "Password login, used when no key is accepted.",
           "verify_host_key": "Strongly recommended. When no key is pinned, the host's current key is shown for you to accept.",
           "known_hosts": "Leave empty to fetch and pin the current host key.",
-          "jump_host": "Connect through another SSH host (like ProxyJump)."
+          "jump_host": "Connect through another SSH host (like ProxyJump).",
+          "fallback_hosts": "Other addresses of the same machine, such as a VPN address, tried in order when the host fails. The pinned host key applies to all of them."
         }
       },
       "reconfigure": {
@@ -42,6 +44,7 @@
           "password": "Password",
           "verify_host_key": "Verify the host key",
           "known_hosts": "Pinned host key (known_hosts format)",
+          "fallback_hosts": "Fallback hosts",
           "jump_host": "Jump host"
         },
         "data_description": {
@@ -53,7 +56,8 @@
           "password": "Leave empty to keep the stored password.",
           "verify_host_key": "Strongly recommended. When no key is pinned, the host's current key is shown for you to accept.",
           "known_hosts": "Leave empty to fetch and pin the current host key.",
-          "jump_host": "Connect through another SSH host (like ProxyJump)."
+          "jump_host": "Connect through another SSH host (like ProxyJump).",
+          "fallback_hosts": "Other addresses of the same machine, such as a VPN address, tried in order when the host fails. The pinned host key applies to all of them."
         }
       },
       "confirm_host_key": {

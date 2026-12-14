@@ -24,6 +24,7 @@ async def async_get_config_entry_diagnostics(
     return {
         "data": async_redact_data(dict(entry.data), TO_REDACT),
         "connected": host.is_connected,
+        "connected_host": host.connected_host,
         "options": dict(entry.options),
         "health_check": "active" if coordinator.active else "passive",
         "health": asdict(coordinator.data),

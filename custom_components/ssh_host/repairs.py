@@ -46,7 +46,9 @@ class PinHostKeyFlow(RepairsFlow):
             if entry.data.get(CONF_JUMP_HOST):
                 jump = async_get_ssh_host(self.hass, entry.data[CONF_JUMP_HOST])
                 tunnel = await jump.async_get_connection()
-            current = await async_fetch_host_key(cfg.host, cfg.port, tunnel=tunnel)
+            current = await async_fetch_host_key(
+                cfg.host, cfg.port, tunnel=tunnel, fallbacks=cfg.fallback_hosts
+            )
         except SshHostError:
             return self.async_abort(reason="cannot_connect", description_placeholders=placeholders)
         if current.split()[1:3] != self._line.split()[1:3]:

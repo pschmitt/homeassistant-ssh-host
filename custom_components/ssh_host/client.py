@@ -30,6 +30,7 @@ from homeassistant.util import dt as dt_util
 
 from .const import (
     CONF_CONNECT_TIMEOUT,
+    CONF_FALLBACK_HOSTS,
     CONF_JUMP_HOST,
     CONF_KEEPALIVE,
     CONF_KEY_PATH,
@@ -128,6 +129,7 @@ class SshHostConfig:
     verify_host_key: bool = True
     known_hosts: str | None = None
     jump_host: str | None = None
+    fallback_hosts: list[str] = field(default_factory=list)
     connect_timeout: float = DEFAULT_CONNECT_TIMEOUT
     keepalive: float = DEFAULT_KEEPALIVE
     extra: dict[str, Any] = field(default_factory=dict)
@@ -147,6 +149,7 @@ class SshHostConfig:
             verify_host_key=data.get(CONF_VERIFY_HOST_KEY, True),
             known_hosts=(data.get(CONF_KNOWN_HOSTS) or "").strip() or None,
             jump_host=data.get(CONF_JUMP_HOST) or None,
+            fallback_hosts=parse_hosts(data.get(CONF_FALLBACK_HOSTS)),
             connect_timeout=float(data.get(CONF_CONNECT_TIMEOUT) or DEFAULT_CONNECT_TIMEOUT),
             keepalive=float(data.get(CONF_KEEPALIVE) or DEFAULT_KEEPALIVE),
         )
@@ -162,9 +165,43 @@ class SshHostConfig:
         return f"{self.username}@{self.host}{suffix}"
 
     @property
+    def hosts(self) -> list[str]:
+        """Return the host followed by its fallbacks."""
+        return [self.host, *(h for h in self.fallback_hosts if h != self.host)]
+
+    @property
     def known_hosts_pattern(self) -> str:
         """Return the known_hosts host pattern for this host and port."""
         return self.host if self.port == DEFAULT_PORT else f"[{self.host}]:{self.port}"
+
+
+def parse_hosts(value: Any) -> list[str]:
+    """Return fallback hosts from a list or a comma, space or newline separated string."""
+    if not value:
+        return []
+    items = value if isinstance(value, list | tuple) else str(value).replace(",", " ").split()
+    return [h.strip() for h in items if h and h.strip()]
+
+
+def trusted_host_keys(known_hosts: str) -> list[asyncssh.SSHKey]:
+    """Return the keys of known_hosts lines, whatever host pattern they name.
+
+    The pinned keys belong to the machine, so they are valid for every address
+    of it (its fallback hosts too).
+    """
+    keys = []
+    for line in known_hosts.splitlines():
+        parts = line.split()
+        if not parts or parts[0].startswith("#"):
+            continue
+        if parts[0].startswith("@"):
+            raise ValueError(f"unsupported marker {parts[0]}")
+        if len(parts) < 3:
+            raise ValueError(f"invalid line: {line!r}")
+        keys.append(asyncssh.import_public_key(f"{parts[1]} {parts[2]}"))
+    if not keys:
+        raise ValueError("no host key")
+    return keys
 
 
 # Pin the strongest key type the server offers rather than asyncssh's default pick.
@@ -208,6 +245,17 @@ def _translate(err: BaseException, label: str) -> SshHostError:
     return SshHostConnectionError(f"{label}: {err}")
 
 
+def _worst(errors: list[SshHostError]) -> SshHostError:
+    """Return the error that matters most when every address failed."""
+    for kind in (SshHostKeyMismatchError, SshHostAuthError, SshHostKeyError):
+        for err in errors:
+            if isinstance(err, kind):
+                return err
+    if len(errors) == 1:
+        return errors[0]
+    return SshHostConnectionError("; ".join(str(e) for e in errors))
+
+
 class SshHost:
     """One SSH host with a lazily opened, shared connection."""
 
@@ -229,6 +277,8 @@ class SshHost:
         # Set by the integration; holds the health-check coordinator.
         self.coordinator: Any = None
         self._outcome_listeners: list[OutcomeListener] = []
+        # The address of the last successful connection (host or a fallback).
+        self.connected_host: str | None = None
         self._forwards: list[SshForward] = []
         self._forward_listeners: list[Callable[[], None]] = []
 
@@ -268,8 +318,8 @@ class SshHost:
                     "host key verification"
                 )
             try:
-                known_hosts = asyncssh.import_known_hosts(cfg.known_hosts)
-            except (ValueError, asyncssh.Error) as err:
+                known_hosts = (trusted_host_keys(cfg.known_hosts), [], [])
+            except (ValueError, asyncssh.Error, asyncssh.KeyImportError) as err:
                 raise SshHostKeyError(f"{cfg.label}: invalid known_hosts: {err}") from err
 
         kwargs: dict[str, Any] = {
@@ -303,11 +353,27 @@ class SshHost:
             self._closed = False
             try:
                 kwargs = await self._async_connect_kwargs()
-                async with asyncio.timeout(self.config.connect_timeout + 5):
-                    self._conn = await asyncssh.connect(self.config.host, **kwargs)
             except (asyncssh.Error, OSError, TimeoutError, ValueError) as err:
                 raise _translate(err, self.label) from err
-            _LOGGER.debug("Connected to %s", self.label)
+            # The host that worked last goes first, then the configured order.
+            hosts = self.config.hosts
+            if self.connected_host in hosts:
+                hosts.remove(self.connected_host)
+                hosts.insert(0, self.connected_host)
+            errors: list[SshHostError] = []
+            for host in hosts:
+                try:
+                    async with asyncio.timeout(self.config.connect_timeout + 5):
+                        self._conn = await asyncssh.connect(host, **kwargs)
+                except (asyncssh.Error, OSError, TimeoutError, ValueError) as err:
+                    errors.append(_translate(err, f"{self.config.username}@{host}"))
+                    _LOGGER.debug("%s: %s failed: %s", self.label, host, err)
+                    continue
+                self.connected_host = host
+                break
+            else:
+                raise _worst(errors)
+            _LOGGER.debug("Connected to %s via %s", self.label, self.connected_host)
             conn = self._conn
             self.hass.async_create_background_task(
                 self._async_watch(conn), f"ssh_host watch {self.label}", eager_start=False
@@ -548,8 +614,30 @@ async def async_fetch_host_key(
     port: int,
     timeout: float = DEFAULT_CONNECT_TIMEOUT,
     tunnel: asyncssh.SSHClientConnection | None = None,
+    fallbacks: list[str] | None = None,
 ) -> str:
-    """Return a known_hosts line with the server's current host key."""
+    """Return a known_hosts line with the server's current host key.
+
+    Tries ``host``, then ``fallbacks``; the line always names ``host``.
+    """
+    pattern = host if port == DEFAULT_PORT else f"[{host}]:{port}"
+    errors: list[SshHostError] = []
+    for address in [host, *(fallbacks or [])]:
+        try:
+            line = await _async_fetch_host_key(address, port, timeout, tunnel)
+        except SshHostError as err:
+            errors.append(err)
+            continue
+        return f"{pattern} {line.split(maxsplit=1)[1]}"
+    raise _worst(errors)
+
+
+async def _async_fetch_host_key(
+    host: str,
+    port: int,
+    timeout: float,
+    tunnel: asyncssh.SSHClientConnection | None,
+) -> str:
     pattern = host if port == DEFAULT_PORT else f"[{host}]:{port}"
     kwargs: dict[str, Any] = {
         "port": port,

@@ -48,6 +48,7 @@ class SshHostConnectivity(SshHostEntity, BinarySensorEntity):
         data = self.coordinator.data
         return {
             "target": self.coordinator.host.label,
+            "connected_host": self.coordinator.host.connected_host,
             "health_check": "active" if self.coordinator.active else "passive",
             "healthy": data.healthy,
             "last_contact": data.last_contact,
