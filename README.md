@@ -24,7 +24,10 @@
 - **Shared connection**: one asyncssh connection per host, opened on first use
   and reopened after it drops.
 - **`ssh_host.execute` action**: runs a command, optionally with standard
-  input, and returns `stdout`, `stderr` and `exit_status`.
+  input or a terminal, and returns `stdout`, `stderr` and `exit_status`. It
+  targets a device, or any `user@host`: that uses the matching device if there
+  is one, otherwise a one-off connection whose host key is pinned on first use
+  (`ssh_host.forget_host_key` unpins it).
 - **Health checks**: active (a command of your choice, `true` by default, on an
   interval) or passive (only the commands other integrations run count). A
   reachability binary sensor and a latency sensor per host.

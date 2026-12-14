@@ -50,6 +50,13 @@ ISSUES: Final = (
 )
 
 SERVICE_EXECUTE: Final = "execute"
+SERVICE_FORGET_HOST_KEY: Final = "forget_host_key"
+ATTR_HOST: Final = "host"
+ATTR_USERNAME: Final = "username"
+ATTR_PORT: Final = "port"
+ATTR_KEY_PATH: Final = "key_path"
+ATTR_FALLBACK_HOSTS: Final = "fallback_hosts"
+ATTR_TTY: Final = "tty"
 ATTR_DEVICE_ID: Final = "device_id"
 ATTR_CONFIG_ENTRY_ID: Final = "config_entry_id"
 ATTR_COMMAND: Final = "command"

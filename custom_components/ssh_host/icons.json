@@ -20,6 +20,9 @@
   "services": {
     "execute": {
       "service": "mdi:console"
+    },
+    "forget_host_key": {
+      "service": "mdi:key-remove"
     }
   }
 }

@@ -8,6 +8,29 @@ execute:
       selector:
         config_entry:
           integration: ssh_host
+    host:
+      example: "pi@raspberry.lan"
+      selector:
+        text:
+    username:
+      example: "root"
+      selector:
+        text:
+    port:
+      default: 22
+      selector:
+        number:
+          min: 1
+          max: 65535
+          mode: box
+    key_path:
+      example: "/config/.ssh/id_ed25519"
+      selector:
+        text:
+    fallback_hosts:
+      selector:
+        text:
+          multiple: true
     command:
       required: true
       example: "uname -a"
@@ -30,3 +53,21 @@ execute:
       default: false
       selector:
         boolean:
+    tty:
+      default: false
+      selector:
+        boolean:
+forget_host_key:
+  fields:
+    host:
+      required: true
+      example: "raspberry.lan"
+      selector:
+        text:
+    port:
+      default: 22
+      selector:
+        number:
+          min: 1
+          max: 65535
+          mode: box

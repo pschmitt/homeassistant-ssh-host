@@ -518,14 +518,17 @@ class SshHost:
         timeout: float | None = DEFAULT_COMMAND_TIMEOUT,
         check: bool = False,
         encoding: str | None = "utf-8",
+        tty: bool = False,
     ) -> SshCommandResult:
         """Run ``command`` and return its output.
 
         Retries once on a fresh connection when the shared one turns out to be
-        dead. With ``encoding=None`` stdout and stderr are bytes.
+        dead. With ``encoding=None`` stdout and stderr are bytes. ``tty``
+        requests a pseudo-terminal, like ``ssh -t``; stderr then arrives on
+        stdout.
         """
         result = await self._async_with_retry(
-            lambda conn: self._async_run_once(conn, command, stdin, timeout, encoding)
+            lambda conn: self._async_run_once(conn, command, stdin, timeout, encoding, tty)
         )
         if check and not result.ok:
             raise SshCommandError(result)
@@ -538,11 +541,17 @@ class SshHost:
         stdin: str | bytes | None,
         timeout: float | None,
         encoding: str | None,
+        tty: bool = False,
     ) -> SshCommandResult:
         started = time.monotonic()
         try:
             completed = await conn.run(
-                command, input=stdin, check=False, timeout=timeout, encoding=encoding
+                command,
+                input=stdin,
+                check=False,
+                timeout=timeout,
+                encoding=encoding,
+                **({"term_type": "xterm"} if tty else {}),
             )
         except asyncssh.TimeoutError as err:
             raise SshCommandTimeoutError(

@@ -102,7 +102,7 @@
   "services": {
     "execute": {
       "name": "Execute command",
-      "description": "Runs a command on an SSH host and returns stdout, stderr and the exit status.",
+      "description": "Runs a command on an SSH Host device or on any host and returns stdout, stderr and the exit status.",
       "fields": {
         "device_id": {
           "name": "SSH host",
@@ -127,6 +127,44 @@
         "check": {
           "name": "Fail on error",
           "description": "Raise an error when the command exits with a non-zero status."
+        },
+        "host": {
+          "name": "Host",
+          "description": "Instead of a device: host name or IP, optionally as user@host. Uses the SSH Host device for user@host:port if there is one; otherwise a one-off connection that pins the host key on first use."
+        },
+        "username": {
+          "name": "Username",
+          "description": "User for a host given above. Defaults to root."
+        },
+        "port": {
+          "name": "Port",
+          "description": "Port for a host given above."
+        },
+        "key_path": {
+          "name": "Key file",
+          "description": "Private key for a host given above. Defaults to /config/.ssh/id_ed25519."
+        },
+        "fallback_hosts": {
+          "name": "Fallback hosts",
+          "description": "Other addresses of a host given above, tried in order when it fails."
+        },
+        "tty": {
+          "name": "Terminal",
+          "description": "Run the command in a pseudo-terminal, like ssh -t. Its stderr is then part of stdout."
+        }
+      }
+    },
+    "forget_host_key": {
+      "name": "Forget host key",
+      "description": "Forgets the host key pinned for a host used with Execute command, so the next command pins the key it presents.",
+      "fields": {
+        "host": {
+          "name": "Host",
+          "description": "Host name or IP as given to Execute command."
+        },
+        "port": {
+          "name": "Port",
+          "description": "Port of the host."
         }
       }
     }
