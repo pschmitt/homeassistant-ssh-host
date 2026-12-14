@@ -20,6 +20,7 @@ import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from datetime import datetime
+from pathlib import Path
 from typing import Any
 
 import asyncssh
@@ -74,6 +75,13 @@ class SshHostTimeoutError(SshHostError):
 
 class SshCommandTimeoutError(SshHostTimeoutError):
     """The command ran but did not finish in time; the host itself answered."""
+
+
+class SshTransferError(SshHostError):
+    """A file copy failed on the host (missing file, no permission, ...).
+
+    The host itself answered, so this does not count against its health.
+    """
 
 
 class SshHostNotFoundError(SshHostError):
@@ -565,6 +573,46 @@ class SshHost:
             duration=time.monotonic() - started,
         )
 
+    async def async_upload(
+        self,
+        local_path: str | Path,
+        remote_path: str,
+        *,
+        recurse: bool = False,
+        preserve: bool = False,
+    ) -> None:
+        """Copy a local file (or with ``recurse`` a directory) to the host via SCP."""
+
+        async def _copy(conn: asyncssh.SSHClientConnection) -> None:
+            try:
+                await asyncssh.scp(
+                    str(local_path), (conn, remote_path), recurse=recurse, preserve=preserve
+                )
+            except asyncssh.SFTPError as err:
+                raise SshTransferError(f"{self.label}: {err.reason}") from err
+
+        await self._async_with_retry(_copy)
+
+    async def async_download(
+        self,
+        remote_path: str,
+        local_path: str | Path,
+        *,
+        recurse: bool = False,
+        preserve: bool = False,
+    ) -> None:
+        """Copy a file (or with ``recurse`` a directory) from the host via SCP."""
+
+        async def _copy(conn: asyncssh.SSHClientConnection) -> None:
+            try:
+                await asyncssh.scp(
+                    (conn, remote_path), str(local_path), recurse=recurse, preserve=preserve
+                )
+            except asyncssh.SFTPError as err:
+                raise SshTransferError(f"{self.label}: {err.reason}") from err
+
+        await self._async_with_retry(_copy)
+
     async def async_forward_local_port(
         self,
         dest_host: str,
@@ -587,7 +635,7 @@ class SshHost:
     ) -> Any:
         try:
             result = await self._async_with_retry_inner(func)
-        except SshCommandTimeoutError:
+        except (SshCommandTimeoutError, SshTransferError):
             self._report(None)
             raise
         except SshHostError as err:

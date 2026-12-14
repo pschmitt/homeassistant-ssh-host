@@ -47,7 +47,9 @@ does the same and also accepts a device id.
 
 | Member | |
 | --- | --- |
-| `await host.async_run(cmd, stdin=None, timeout=60, check=False, encoding="utf-8")` | Returns `stdout`, `stderr`, `exit_status`, `duration`, `ok` |
+| `await host.async_run(cmd, stdin=None, timeout=60, check=False, encoding="utf-8", tty=False)` | Returns `stdout`, `stderr`, `exit_status`, `duration`, `ok` |
+| `await host.async_upload(local_path, remote_path, recurse=False, preserve=False)` | Copies to the host over SCP; raises `SshTransferError` when the host refuses |
+| `await host.async_download(remote_path, local_path, recurse=False, preserve=False)` | Copies from the host over SCP |
 | `await host.async_open_forward("local" \| "remote", dest_host, dest_port, listen_host=None, listen_port=0, owner="")` | Opens a managed forward (`ssh -L` or `ssh -R`) and returns an `SshForward` |
 | `await forward.async_ensure()` | Reopens the forward if it is down and returns its port; call it before each use |
 | `await forward.async_close()` | Closes the forward |

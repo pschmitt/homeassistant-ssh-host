@@ -28,6 +28,9 @@
   targets a device, or any `user@host`: that uses the matching device if there
   is one, otherwise a one-off connection whose host key is pinned on first use
   (`ssh_host.forget_host_key` unpins it).
+- **`ssh_host.upload` and `ssh_host.download` actions**: copy files or
+  directories over SCP, to the same targets. Local paths must be in
+  `allowlist_external_dirs`.
 - **Health checks**: active (a command of your choice, `true` by default, on an
   interval) or passive (only the commands other integrations run count). A
   reachability binary sensor and a latency sensor per host.

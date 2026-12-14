@@ -51,6 +51,13 @@ ISSUES: Final = (
 
 SERVICE_EXECUTE: Final = "execute"
 SERVICE_FORGET_HOST_KEY: Final = "forget_host_key"
+SERVICE_UPLOAD: Final = "upload"
+SERVICE_DOWNLOAD: Final = "download"
+ATTR_LOCAL_PATH: Final = "local_path"
+ATTR_REMOTE_PATH: Final = "remote_path"
+ATTR_RECURSIVE: Final = "recursive"
+ATTR_PRESERVE: Final = "preserve"
+DEFAULT_TRANSFER_TIMEOUT: Final = 600
 ATTR_HOST: Final = "host"
 ATTR_USERNAME: Final = "username"
 ATTR_PORT: Final = "port"

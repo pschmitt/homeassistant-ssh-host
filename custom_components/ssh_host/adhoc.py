@@ -9,6 +9,8 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntryState
@@ -30,6 +32,7 @@ _LOGGER = logging.getLogger(__name__)
 STORAGE_KEY = f"{DOMAIN}.known_hosts"
 STORAGE_VERSION = 1
 DATA_ADHOC = f"{DOMAIN}_adhoc"
+_TARGET_KEYS = ("host", "username", "port", "key_path", "fallback_hosts")
 
 
 def target_key(host: str, port: int) -> str:
@@ -69,18 +72,17 @@ class AdHocHosts:
         self._store.async_delay_save(lambda: dict(keys), 1)
         return True
 
-    async def async_run(
+    @asynccontextmanager
+    async def async_open(
         self,
         *,
         host: str,
-        command: str,
         username: str = DEFAULT_USERNAME,
         port: int = DEFAULT_PORT,
         key_path: str = DEFAULT_KEY_PATH,
         fallback_hosts: list[str] | None = None,
-        **kwargs: Any,
-    ) -> SshCommandResult:
-        """Run ``command`` on a one-off connection to the target."""
+    ) -> AsyncIterator[SshHost]:
+        """Yield a one-off SshHost for the target, closed afterwards."""
         fallbacks = fallback_hosts or []
         async with self._lock:
             line = await self.async_pinned(host, port)
@@ -100,14 +102,20 @@ class AdHocHosts:
         )
         ssh_host = SshHost(self.hass, config)
         try:
-            return await ssh_host.async_run(command, **kwargs)
+            yield ssh_host
         except SshHostKeyMismatchError as err:
             raise SshHostKeyMismatchError(
                 f"{err}. If it changed on purpose, call ssh_host.forget_host_key "
-                f"for {host} (port {port}) and run the command again."
+                f"for {host} (port {port}) and try again."
             ) from err
         finally:
             await ssh_host.async_close()
+
+    async def async_run(self, *, command: str, **kwargs: Any) -> SshCommandResult:
+        """Run ``command`` on a one-off connection to the target."""
+        target = {k: kwargs.pop(k) for k in list(kwargs) if k in _TARGET_KEYS}
+        async with self.async_open(**target) as ssh_host:
+            return await ssh_host.async_run(command, **kwargs)
 
 
 def get_adhoc(hass: HomeAssistant) -> AdHocHosts:

@@ -150,6 +150,106 @@
         }
       }
     },
+    "upload": {
+      "name": "Upload file",
+      "description": "Copies a file or directory from Home Assistant to an SSH host over SCP. The local path must be in allowlist_external_dirs.",
+      "fields": {
+        "device_id": {
+          "name": "SSH host",
+          "description": "The SSH Host device to run the command on. Leave empty to use Host instead."
+        },
+        "host": {
+          "name": "Host",
+          "description": "Instead of a device: host name or IP, optionally as user@host. Uses the SSH Host device for user@host:port if there is one; otherwise a one-off connection that pins the host key on first use."
+        },
+        "username": {
+          "name": "Username",
+          "description": "User for a host given above. Defaults to root."
+        },
+        "port": {
+          "name": "Port",
+          "description": "Port for a host given above."
+        },
+        "key_path": {
+          "name": "Key file",
+          "description": "Private key for a host given above. Defaults to /config/.ssh/id_ed25519."
+        },
+        "fallback_hosts": {
+          "name": "Fallback hosts",
+          "description": "Other addresses of a host given above, tried in order when it fails."
+        },
+        "local_path": {
+          "name": "Local path",
+          "description": "Absolute path of the file or directory to copy, on Home Assistant."
+        },
+        "remote_path": {
+          "name": "Remote path",
+          "description": "Where to put it on the host."
+        },
+        "recursive": {
+          "name": "Recursive",
+          "description": "Copy a directory with everything in it."
+        },
+        "preserve": {
+          "name": "Preserve",
+          "description": "Keep modification times and permissions."
+        },
+        "timeout": {
+          "name": "Timeout",
+          "description": "Give up after this many seconds."
+        }
+      }
+    },
+    "download": {
+      "name": "Download file",
+      "description": "Copies a file or directory from an SSH host to Home Assistant over SCP. The local path must be in allowlist_external_dirs.",
+      "fields": {
+        "device_id": {
+          "name": "SSH host",
+          "description": "The SSH Host device to run the command on. Leave empty to use Host instead."
+        },
+        "host": {
+          "name": "Host",
+          "description": "Instead of a device: host name or IP, optionally as user@host. Uses the SSH Host device for user@host:port if there is one; otherwise a one-off connection that pins the host key on first use."
+        },
+        "username": {
+          "name": "Username",
+          "description": "User for a host given above. Defaults to root."
+        },
+        "port": {
+          "name": "Port",
+          "description": "Port for a host given above."
+        },
+        "key_path": {
+          "name": "Key file",
+          "description": "Private key for a host given above. Defaults to /config/.ssh/id_ed25519."
+        },
+        "fallback_hosts": {
+          "name": "Fallback hosts",
+          "description": "Other addresses of a host given above, tried in order when it fails."
+        },
+        "remote_path": {
+          "name": "Remote path",
+          "description": "Path of the file or directory to copy, on the host."
+        },
+        "local_path": {
+          "name": "Local path",
+          "description": "Absolute path to write it to, on Home Assistant. Its directory must exist."
+        },
+        "recursive": {
+          "name": "Recursive",
+          "description": "Copy a directory with everything in it."
+        },
+        "preserve": {
+          "name": "Preserve",
+          "description": "Keep modification times and permissions."
+        },
+        "timeout": {
+          "name": "Timeout",
+          "description": "Give up after this many seconds."
+        }
+      }
+    },
     "forget_host_key": {
       "name": "Forget host key",
       "description": "Forgets the host key pinned for a host used with Execute command, so the next command pins the key it presents.",

@@ -53,6 +53,116 @@ execute:
       default: false
       selector:
         boolean:
+upload:
+  fields:
+    device_id:
+      selector:
+        device:
+          integration: ssh_host
+    host:
+      example: "pi@raspberry.lan"
+      selector:
+        text:
+    username:
+      example: "root"
+      selector:
+        text:
+    port:
+      default: 22
+      selector:
+        number:
+          min: 1
+          max: 65535
+          mode: box
+    key_path:
+      example: "/config/.ssh/id_ed25519"
+      selector:
+        text:
+    fallback_hosts:
+      selector:
+        text:
+          multiple: true
+    local_path:
+      required: true
+      example: "/config/www/report.pdf"
+      selector:
+        text:
+    remote_path:
+      required: true
+      example: "/tmp/report.pdf"
+      selector:
+        text:
+    recursive:
+      default: false
+      selector:
+        boolean:
+    preserve:
+      default: false
+      selector:
+        boolean:
+    timeout:
+      default: 600
+      selector:
+        number:
+          min: 1
+          max: 86400
+          unit_of_measurement: s
+          mode: box
+download:
+  fields:
+    device_id:
+      selector:
+        device:
+          integration: ssh_host
+    host:
+      example: "pi@raspberry.lan"
+      selector:
+        text:
+    username:
+      example: "root"
+      selector:
+        text:
+    port:
+      default: 22
+      selector:
+        number:
+          min: 1
+          max: 65535
+          mode: box
+    key_path:
+      example: "/config/.ssh/id_ed25519"
+      selector:
+        text:
+    fallback_hosts:
+      selector:
+        text:
+          multiple: true
+    local_path:
+      required: true
+      example: "/config/www/backup.tar.gz"
+      selector:
+        text:
+    remote_path:
+      required: true
+      example: "/var/backups/backup.tar.gz"
+      selector:
+        text:
+    recursive:
+      default: false
+      selector:
+        boolean:
+    preserve:
+      default: false
+      selector:
+        boolean:
+    timeout:
+      default: 600
+      selector:
+        number:
+          min: 1
+          max: 86400
+          unit_of_measurement: s
+          mode: box
 forget_host_key:
   fields:
     host:

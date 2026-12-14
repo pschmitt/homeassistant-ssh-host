@@ -23,6 +23,12 @@
     },
     "forget_host_key": {
       "service": "mdi:key-remove"
+    },
+    "upload": {
+      "service": "mdi:file-upload"
+    },
+    "download": {
+      "service": "mdi:file-download"
     }
   }
 }
