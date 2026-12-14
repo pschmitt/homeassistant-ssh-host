@@ -19,12 +19,14 @@ import logging
 import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
+from datetime import datetime
 from typing import Any
 
 import asyncssh
 from homeassistant.const import CONF_HOST, CONF_NAME, CONF_PASSWORD, CONF_PORT, CONF_USERNAME
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.util import dt as dt_util
 
 from .const import (
     CONF_CONNECT_TIMEOUT,
@@ -61,8 +63,16 @@ class SshHostKeyError(SshHostError):
     """The host key does not match the pinned key."""
 
 
+class SshHostKeyMismatchError(SshHostKeyError):
+    """The host presented a key other than the pinned one."""
+
+
 class SshHostTimeoutError(SshHostError):
     """Connecting or running a command took too long."""
+
+
+class SshCommandTimeoutError(SshHostTimeoutError):
+    """The command ran but did not finish in time; the host itself answered."""
 
 
 class SshHostNotFoundError(SshHostError):
@@ -125,8 +135,8 @@ class SshHostConfig:
     @classmethod
     def from_mapping(cls, data: dict[str, Any]) -> SshHostConfig:
         """Build a config from config entry data and options."""
-        return cls(
-            name=data.get(CONF_NAME) or data[CONF_HOST],
+        config = cls(
+            name=data.get(CONF_NAME) or "",
             host=data[CONF_HOST],
             port=int(data.get(CONF_PORT) or DEFAULT_PORT),
             username=data.get(CONF_USERNAME) or DEFAULT_USERNAME,
@@ -140,6 +150,10 @@ class SshHostConfig:
             connect_timeout=float(data.get(CONF_CONNECT_TIMEOUT) or DEFAULT_CONNECT_TIMEOUT),
             keepalive=float(data.get(CONF_KEEPALIVE) or DEFAULT_KEEPALIVE),
         )
+        # Without a name the device is called user@host[:port].
+        if not config.name:
+            config.name = config.label
+        return config
 
     @property
     def label(self) -> str:
@@ -165,6 +179,7 @@ HOST_KEY_PREFERENCE = [
 ]
 
 JumpResolver = Callable[[str], "SshHost"]
+OutcomeListener = Callable[["SshHostError | None"], None]
 
 
 def _load_client_keys(config: SshHostConfig) -> list[asyncssh.SSHKey]:
@@ -187,7 +202,7 @@ def _translate(err: BaseException, label: str) -> SshHostError:
     if isinstance(err, asyncssh.PermissionDenied):
         return SshHostAuthError(f"{label}: authentication failed")
     if isinstance(err, asyncssh.HostKeyNotVerifiable):
-        return SshHostKeyError(f"{label}: host key does not match the pinned key")
+        return SshHostKeyMismatchError(f"{label}: host key does not match the pinned key")
     if isinstance(err, TimeoutError):
         return SshHostTimeoutError(f"{label}: timed out")
     return SshHostConnectionError(f"{label}: {err}")
@@ -213,6 +228,9 @@ class SshHost:
         self._closed = False
         # Set by the integration; holds the health-check coordinator.
         self.coordinator: Any = None
+        self._outcome_listeners: list[OutcomeListener] = []
+        self._forwards: list[SshForward] = []
+        self._forward_listeners: list[Callable[[], None]] = []
 
     # ------------------------------------------------------------------
     # Properties
@@ -290,11 +308,22 @@ class SshHost:
             except (asyncssh.Error, OSError, TimeoutError, ValueError) as err:
                 raise _translate(err, self.label) from err
             _LOGGER.debug("Connected to %s", self.label)
-            return self._conn
+            conn = self._conn
+            self.hass.async_create_background_task(
+                self._async_watch(conn), f"ssh_host watch {self.label}", eager_start=False
+            )
+            if any(not f.is_active for f in self._forwards):
+                self.hass.async_create_background_task(
+                    self._async_reopen_forwards(), f"ssh_host reopen forwards {self.label}"
+                )
+            return conn
 
     async def async_close(self) -> None:
         """Close the shared connection (owner only)."""
         self._closed = True
+        for forward in self.forwards:
+            forward.close_listener()
+        self._forwards.clear()
         conn, self._conn = self._conn, None
         if conn is None:
             return
@@ -304,6 +333,108 @@ class SshHost:
                 await conn.wait_closed()
         except (TimeoutError, asyncssh.Error, OSError):
             pass
+
+    def add_outcome_listener(self, listener: OutcomeListener) -> Callable[[], None]:
+        """Call ``listener(error)`` after every operation; ``error`` is None on success.
+
+        Command failures (non-zero exit, command timeout) count as success: the
+        host answered. Returns a function that removes the listener.
+        """
+        self._outcome_listeners.append(listener)
+        return lambda: self._outcome_listeners.remove(listener)
+
+    def _report(self, error: SshHostError | None) -> None:
+        for listener in list(self._outcome_listeners):
+            try:
+                listener(error)
+            except Exception:  # pragma: no cover - a listener must not break callers
+                _LOGGER.exception("SSH host outcome listener failed")
+
+    # ------------------------------------------------------------------
+    # Managed port forwards
+    # ------------------------------------------------------------------
+
+    @property
+    def forwards(self) -> list[SshForward]:
+        """Return the managed forwards."""
+        return list(self._forwards)
+
+    def add_forward_listener(self, listener: Callable[[], None]) -> Callable[[], None]:
+        """Call ``listener()`` whenever a managed forward opens, closes or fails."""
+        self._forward_listeners.append(listener)
+        return lambda: self._forward_listeners.remove(listener)
+
+    def _forwards_changed(self) -> None:
+        for listener in list(self._forward_listeners):
+            listener()
+
+    async def async_open_forward(
+        self,
+        kind: str,
+        dest_host: str,
+        dest_port: int,
+        *,
+        listen_host: str | None = None,
+        listen_port: int = 0,
+        owner: str = "",
+    ) -> SshForward:
+        """Open a managed forward and return it.
+
+        ``kind`` is ``"local"`` (a port on Home Assistant reaches
+        ``dest_host:dest_port`` as seen from the host, like ``ssh -L``) or
+        ``"remote"`` (a port on the host reaches ``dest_host:dest_port`` as seen
+        from Home Assistant, like ``ssh -R``). The forward is reopened by
+        ``SshForward.async_ensure()`` and after every reconnect; close it with
+        ``SshForward.async_close()``. ``owner`` names the user in diagnostics.
+        """
+        if kind not in (FORWARD_LOCAL, FORWARD_REMOTE):
+            raise ValueError(f"unknown forward kind {kind!r}")
+        forward = SshForward(
+            self,
+            kind,
+            listen_host or ("127.0.0.1" if kind == FORWARD_LOCAL else "localhost"),
+            listen_port,
+            dest_host,
+            dest_port,
+            owner,
+        )
+        self._forwards.append(forward)
+        try:
+            await forward.async_ensure()
+        except SshHostError:
+            self._forwards.remove(forward)
+            self._forwards_changed()
+            raise
+        return forward
+
+    async def _async_watch(self, conn: asyncssh.SSHClientConnection) -> None:
+        """Notice a dropped connection; reconnect while forwards depend on it."""
+        try:
+            await conn.wait_closed()
+        except (asyncssh.Error, OSError):
+            pass
+        if self._closed or conn is not self._conn:
+            return
+        _LOGGER.debug("Connection to %s closed", self.label)
+        self._forwards_changed()
+        delay = 5
+        while self._forwards and not self._closed and not self.is_connected:
+            await asyncio.sleep(delay)
+            if self._closed or self.is_connected:
+                break
+            try:
+                await self._async_with_retry(_noop)
+            except SshHostError as err:
+                _LOGGER.debug("%s: reconnect for forwards failed: %s", self.label, err)
+                delay = min(delay * 2, 300)
+
+    async def _async_reopen_forwards(self) -> None:
+        for forward in self.forwards:
+            if not forward.is_active:
+                try:
+                    await forward.async_ensure()
+                except SshHostError as err:
+                    _LOGGER.debug("%s: cannot reopen %s: %s", self.label, forward, err)
 
     def invalidate_keys(self) -> None:
         """Forget cached keys so they are re-read on the next connection."""
@@ -348,7 +479,9 @@ class SshHost:
                 command, input=stdin, check=False, timeout=timeout, encoding=encoding
             )
         except asyncssh.TimeoutError as err:
-            raise SshHostTimeoutError(f"{self.label}: command timed out after {timeout}s") from err
+            raise SshCommandTimeoutError(
+                f"{self.label}: command timed out after {timeout}s"
+            ) from err
         empty: str | bytes = "" if encoding else b""
         return SshCommandResult(
             stdout=completed.stdout if completed.stdout is not None else empty,
@@ -375,6 +508,20 @@ class SshHost:
         )
 
     async def _async_with_retry(
+        self, func: Callable[[asyncssh.SSHClientConnection], Awaitable[Any]]
+    ) -> Any:
+        try:
+            result = await self._async_with_retry_inner(func)
+        except SshCommandTimeoutError:
+            self._report(None)
+            raise
+        except SshHostError as err:
+            self._report(err)
+            raise
+        self._report(None)
+        return result
+
+    async def _async_with_retry_inner(
         self, func: Callable[[asyncssh.SSHClientConnection], Awaitable[Any]]
     ) -> Any:
         for attempt in (1, 2):
@@ -420,3 +567,131 @@ async def async_fetch_host_key(
         raise SshHostKeyError(f"{host}:{port}: server sent no host key")
     public = key.export_public_key("openssh").decode().split()
     return f"{pattern} {public[0]} {public[1]}"
+
+
+def fingerprint(known_hosts_line: str) -> str:
+    """Return ``type SHA256:...`` for a known_hosts line."""
+    _pattern, key_type, key_b64 = known_hosts_line.split()[:3]
+    key = asyncssh.import_public_key(f"{key_type} {key_b64}")
+    return f"{key_type} {key.get_fingerprint('sha256')}"
+
+
+async def _noop(conn: asyncssh.SSHClientConnection) -> None:
+    """Operation that only needs the connection to be open."""
+
+
+FORWARD_LOCAL = "local"
+FORWARD_REMOTE = "remote"
+
+
+class SshForward:
+    """A local (-L) or remote (-R) port forward over the shared connection."""
+
+    def __init__(
+        self,
+        host: SshHost,
+        kind: str,
+        listen_host: str,
+        listen_port: int,
+        dest_host: str,
+        dest_port: int,
+        owner: str,
+    ) -> None:
+        self.host = host
+        self.kind = kind
+        self.listen_host = listen_host
+        self.requested_port = listen_port
+        self.dest_host = dest_host
+        self.dest_port = dest_port
+        self.owner = owner
+        self.port: int | None = None
+        self.opened_at: datetime | None = None
+        self.last_error: str | None = None
+        self._listener: asyncssh.SSHListener | None = None
+        self._conn: asyncssh.SSHClientConnection | None = None
+        self._lock = asyncio.Lock()
+
+    def __repr__(self) -> str:
+        return f"<SshForward {self.description}>"
+
+    @property
+    def description(self) -> str:
+        """Return ``listen -> dest`` with the side each address is on."""
+        port = self.port or self.requested_port
+        if self.kind == FORWARD_LOCAL:
+            return f"HA {self.listen_host}:{port} -> {self.dest_host}:{self.dest_port} on host"
+        return f"host {self.listen_host}:{port} -> {self.dest_host}:{self.dest_port} from HA"
+
+    @property
+    def is_active(self) -> bool:
+        """Return True while the listener and its connection are up."""
+        return (
+            self._listener is not None
+            and self._conn is not None
+            and not self._conn.is_closed()
+            and self._conn is self.host._conn
+        )
+
+    async def async_ensure(self) -> int:
+        """Open the forward if it is down; return the listening port."""
+        if self.is_active:
+            return self.port  # type: ignore[return-value]
+        async with self._lock:
+            if self.is_active:
+                return self.port  # type: ignore[return-value]
+            self.close_listener()
+            # Keep the port a reopened forward listens on stable.
+            port = self.port or self.requested_port
+
+            async def _open(conn: asyncssh.SSHClientConnection) -> asyncssh.SSHListener:
+                if self.kind == FORWARD_LOCAL:
+                    return await conn.forward_local_port(
+                        self.listen_host, port, self.dest_host, self.dest_port
+                    )
+                return await conn.forward_remote_port(
+                    self.listen_host, port, self.dest_host, self.dest_port
+                )
+
+            try:
+                listener = await self.host._async_with_retry(_open)
+            except SshHostError as err:
+                self.last_error = str(err)
+                self.host._forwards_changed()
+                raise
+            except (asyncssh.Error, OSError) as err:
+                self.last_error = str(err)
+                self.host._forwards_changed()
+                raise SshHostConnectionError(f"{self.host.label}: {self}: {err}") from err
+            self._listener = listener
+            self._conn = self.host._conn
+            self.port = listener.get_port()
+            self.opened_at = dt_util.utcnow()
+            self.last_error = None
+            _LOGGER.debug("%s: opened %s", self.host.label, self.description)
+            self.host._forwards_changed()
+            return self.port
+
+    def close_listener(self) -> None:
+        if self._listener is not None:
+            self._listener.close()
+        self._listener = None
+        self._conn = None
+
+    async def async_close(self) -> None:
+        """Close the forward and stop managing it."""
+        self.close_listener()
+        if self in self.host._forwards:
+            self.host._forwards.remove(self)
+        self.host._forwards_changed()
+
+    def as_dict(self) -> dict[str, Any]:
+        """Return a summary for diagnostics and the forwards sensor."""
+        return {
+            "type": self.kind,
+            "owner": self.owner,
+            "listen": f"{self.listen_host}:{self.port or self.requested_port}",
+            "destination": f"{self.dest_host}:{self.dest_port}",
+            "active": self.is_active,
+            "since": self.opened_at.isoformat() if self.opened_at else None,
+            "last_error": self.last_error,
+        }

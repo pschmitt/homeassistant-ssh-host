@@ -36,13 +36,21 @@ class SshHostConnectivity(SshHostEntity, BinarySensorEntity):
 
     @property
     def available(self) -> bool:
-        """Report off rather than unavailable when the host is down."""
-        return self.coordinator.data is not None or self.coordinator.last_error is not None
+        """Unknown until the first operation; then on or off, never unavailable."""
+        return self.coordinator.data.reachable is not None
 
     @property
     def is_on(self) -> bool:
-        return self.coordinator.last_update_success and self.coordinator.data is not None
+        return bool(self.coordinator.data.reachable)
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
-        return {"target": self.coordinator.host.label, "last_error": self.coordinator.last_error}
+        data = self.coordinator.data
+        return {
+            "target": self.coordinator.host.label,
+            "health_check": "active" if self.coordinator.active else "passive",
+            "healthy": data.healthy,
+            "last_contact": data.last_contact,
+            "failing_since": data.failing_since,
+            "last_error": data.last_error,
+        }

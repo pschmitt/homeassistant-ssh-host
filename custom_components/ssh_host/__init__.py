@@ -23,11 +23,12 @@ from .client import (
     SshHostConnectionError,
     SshHostError,
     SshHostKeyError,
+    SshHostKeyMismatchError,
     SshHostNotFoundError,
     SshHostTimeoutError,
 )
 from .const import DOMAIN
-from .coordinator import SshHostCoordinator
+from .coordinator import SshHostCoordinator, async_delete_issues
 from .lookup import async_get_ssh_host
 from .services import async_setup_services
 
@@ -46,6 +47,7 @@ __all__ = [
     "SshHostConnectionError",
     "SshHostError",
     "SshHostKeyError",
+    "SshHostKeyMismatchError",
     "SshHostNotFoundError",
     "SshHostTimeoutError",
     "async_get_ssh_host",
@@ -72,9 +74,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: SshHostConfigEntry) -> b
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(entry.add_update_listener(_async_update_listener))
-    entry.async_create_background_task(
-        hass, host.coordinator.async_refresh(), f"{DOMAIN} first check {config.label}"
-    )
+    entry.async_on_unload(host.coordinator.async_start())
+    if host.coordinator.active:
+        entry.async_create_background_task(
+            hass, host.coordinator.async_refresh(), f"{DOMAIN} first check {config.label}"
+        )
     return True
 
 
@@ -84,6 +88,11 @@ async def async_unload_entry(hass: HomeAssistant, entry: SshHostConfigEntry) -> 
     if unloaded:
         await entry.runtime_data.async_close()
     return unloaded
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: SshHostConfigEntry) -> None:
+    """Remove the host's repairs."""
+    async_delete_issues(hass, entry.entry_id)
 
 
 async def _async_update_listener(hass: HomeAssistant, entry: SshHostConfigEntry) -> None:

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 from homeassistant.components.sensor import (
     SensorDeviceClass,
     SensorEntity,
@@ -21,7 +23,12 @@ async def async_setup_entry(
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     """Add the latency sensor."""
-    async_add_entities([SshHostLatency(entry.runtime_data.coordinator)])
+    coordinator = entry.runtime_data.coordinator
+    entities: list[SensorEntity] = [SshHostForwards(coordinator)]
+    # Only the active health check measures a latency.
+    if coordinator.active:
+        entities.append(SshHostLatency(coordinator))
+    async_add_entities(entities)
 
 
 class SshHostLatency(SshHostEntity, SensorEntity):
@@ -38,9 +45,30 @@ class SshHostLatency(SshHostEntity, SensorEntity):
 
     @property
     def available(self) -> bool:
-        return super().available and self.coordinator.data is not None
+        return self.coordinator.data.latency_ms is not None
 
     @property
     def native_value(self) -> float | None:
-        data = self.coordinator.data
-        return data.latency_ms if data else None
+        return self.coordinator.data.latency_ms
+
+
+class SshHostForwards(SshHostEntity, SensorEntity):
+    """Number of active port forwards; the attribute lists them all."""
+
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+    _attr_state_class = SensorStateClass.MEASUREMENT
+
+    def __init__(self, coordinator) -> None:
+        super().__init__(coordinator, "forwards")
+
+    @property
+    def available(self) -> bool:
+        return True
+
+    @property
+    def native_value(self) -> int:
+        return sum(1 for f in self.coordinator.host.forwards if f.is_active)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        return {"forwards": [f.as_dict() for f in self.coordinator.host.forwards]}

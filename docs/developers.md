@@ -48,13 +48,39 @@ does the same and also accepts a device id.
 | Member | |
 | --- | --- |
 | `await host.async_run(cmd, stdin=None, timeout=60, check=False, encoding="utf-8")` | Returns `stdout`, `stderr`, `exit_status`, `duration`, `ok` |
-| `await host.async_forward_local_port(dest_host, dest_port)` | Returns an asyncssh listener; `listener.get_port()` is the local port. Close it when done |
+| `await host.async_open_forward("local" \| "remote", dest_host, dest_port, listen_host=None, listen_port=0, owner="")` | Opens a managed forward (`ssh -L` or `ssh -R`) and returns an `SshForward` |
+| `await forward.async_ensure()` | Reopens the forward if it is down and returns its port; call it before each use |
+| `await forward.async_close()` | Closes the forward |
+| `forward.port`, `forward.is_active` | The listening port (stable across reopenings) and whether it is up |
+| `await host.async_forward_local_port(dest_host, dest_port)` | An unmanaged local forward: an asyncssh listener you close yourself |
 | `await host.async_get_connection()` | The shared `asyncssh.SSHClientConnection`, for SFTP and the rest |
 | `host.is_connected` | Whether the shared connection is open |
 | `host.label` | `user@host[:port]`, for logs |
 
 Errors derive from `HomeAssistantError`: `SshHostConnectionError`,
-`SshHostAuthError`, `SshHostKeyError`, `SshHostTimeoutError` and
-`SshCommandError` (with `check=True`). Never close the shared connection from
-a consumer; a forwarded port stops working when it drops, so check
-`host.is_connected` and forward again.
+`SshHostAuthError`, `SshHostKeyError` (`SshHostKeyMismatchError` when the host
+presents another key), `SshHostTimeoutError` and `SshCommandError` (with
+`check=True`). Never close the shared connection from a consumer.
+
+Managed forwards are listed, with their `owner`, in the host's **SSH
+forwards** sensor. When the connection drops, SSH Host reconnects with backoff
+and reopens them on the same ports.
+
+Every operation counts towards the host's health: failures raise a repair
+once they last longer than the repair delay, and the next success removes it.
+A command that exits non-zero or times out still counts as a success, because
+the host answered.
+
+## Device
+
+Show your device as connected via the SSH host, so it appears on the SSH
+host's device page:
+
+```python
+DeviceInfo(
+    identifiers={(DOMAIN, entry.entry_id)},
+    via_device=("ssh_host", ssh_host_entry_id),
+)
+```
+
+Set it only when that device exists in the device registry.

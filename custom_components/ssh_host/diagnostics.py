@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import asdict
 from typing import Any
 
 from homeassistant.components.diagnostics import async_redact_data
@@ -23,7 +24,8 @@ async def async_get_config_entry_diagnostics(
     return {
         "data": async_redact_data(dict(entry.data), TO_REDACT),
         "connected": host.is_connected,
-        "last_update_success": coordinator.last_update_success,
-        "last_error": coordinator.last_error,
-        "latency_ms": coordinator.data.latency_ms if coordinator.data else None,
+        "options": dict(entry.options),
+        "health_check": "active" if coordinator.active else "passive",
+        "health": asdict(coordinator.data),
+        "forwards": [f.as_dict() for f in host.forwards],
     }

@@ -7,8 +7,10 @@ from typing import Any
 
 import asyncssh
 import voluptuous as vol
-from homeassistant.config_entries import ConfigFlow, ConfigFlowResult
+from homeassistant import data_entry_flow
+from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResult, OptionsFlow
 from homeassistant.const import CONF_HOST, CONF_NAME, CONF_PASSWORD, CONF_PORT, CONF_USERNAME
+from homeassistant.core import callback
 from homeassistant.helpers.selector import (
     BooleanSelector,
     ConfigEntrySelector,
@@ -16,6 +18,9 @@ from homeassistant.helpers.selector import (
     NumberSelector,
     NumberSelectorConfig,
     NumberSelectorMode,
+    SelectSelector,
+    SelectSelectorConfig,
+    SelectSelectorMode,
     TextSelector,
     TextSelectorConfig,
     TextSelectorType,
@@ -30,18 +35,29 @@ from .client import (
     SshHostNotFoundError,
     SshHostTimeoutError,
     async_fetch_host_key,
+    fingerprint,
 )
 from .const import (
+    CONF_HEALTH_CHECK_COMMAND,
+    CONF_HEALTH_CHECK_INTERVAL,
+    CONF_HEALTH_CHECK_MODE,
     CONF_JUMP_HOST,
     CONF_KEY_PATH,
     CONF_KNOWN_HOSTS,
     CONF_PASSPHRASE,
     CONF_PRIVATE_KEY,
+    CONF_REPAIR_DELAY,
     CONF_VERIFY_HOST_KEY,
+    DEFAULT_HEALTH_CHECK_COMMAND,
+    DEFAULT_HEALTH_CHECK_INTERVAL,
+    DEFAULT_HEALTH_CHECK_MODE,
     DEFAULT_KEY_PATH,
     DEFAULT_PORT,
+    DEFAULT_REPAIR_DELAY,
     DEFAULT_USERNAME,
     DOMAIN,
+    HEALTH_CHECK_ACTIVE,
+    HEALTH_CHECK_PASSIVE,
 )
 from .lookup import async_get_ssh_host
 
@@ -102,16 +118,16 @@ def _clean(user_input: dict[str, Any], previous: dict[str, Any] | None = None) -
     return data
 
 
-def _fingerprint(known_hosts_line: str) -> str:
-    _pattern, key_type, key_b64 = known_hosts_line.split()[:3]
-    key = asyncssh.import_public_key(f"{key_type} {key_b64}")
-    return f"{key_type} {key.get_fingerprint('sha256')}"
-
-
 class SshHostConfigFlow(ConfigFlow, domain=DOMAIN):
     """Add or reconfigure an SSH host."""
 
     VERSION = 1
+
+    @staticmethod
+    @callback
+    def async_get_options_flow(config_entry: ConfigEntry) -> SshHostOptionsFlow:
+        """Return the options flow."""
+        return SshHostOptionsFlow()
 
     def __init__(self) -> None:
         self._pending: dict[str, Any] = {}
@@ -241,6 +257,64 @@ class SshHostConfigFlow(ConfigFlow, domain=DOMAIN):
             errors=errors,
             description_placeholders={
                 "host": SshHostConfig.from_mapping(data).label,
-                "fingerprint": _fingerprint(data[CONF_KNOWN_HOSTS]),
+                "fingerprint": fingerprint(data[CONF_KNOWN_HOSTS]),
             },
         )
+
+
+def _minutes(maximum: int, minimum: int = 0) -> NumberSelector:
+    return NumberSelector(
+        NumberSelectorConfig(
+            min=minimum, max=maximum, step=1, unit_of_measurement="min", mode=NumberSelectorMode.BOX
+        )
+    )
+
+
+class SshHostOptionsFlow(OptionsFlow):
+    """Health check and repair settings."""
+
+    async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        if user_input is not None:
+            data = {
+                CONF_HEALTH_CHECK_MODE: user_input[CONF_HEALTH_CHECK_MODE],
+                CONF_HEALTH_CHECK_INTERVAL: int(
+                    user_input.get(CONF_HEALTH_CHECK_INTERVAL, DEFAULT_HEALTH_CHECK_INTERVAL)
+                ),
+                CONF_HEALTH_CHECK_COMMAND: (
+                    user_input.get(CONF_HEALTH_CHECK_COMMAND) or DEFAULT_HEALTH_CHECK_COMMAND
+                ).strip(),
+                CONF_REPAIR_DELAY: int(user_input[CONF_REPAIR_DELAY]),
+            }
+            return self.async_create_entry(data=data)
+
+        options = self.config_entry.options
+        active = {"field": CONF_HEALTH_CHECK_MODE, "value": HEALTH_CHECK_ACTIVE}
+        schema = vol.Schema(
+            {
+                vol.Required(
+                    CONF_HEALTH_CHECK_MODE,
+                    default=options.get(CONF_HEALTH_CHECK_MODE, DEFAULT_HEALTH_CHECK_MODE),
+                ): SelectSelector(
+                    SelectSelectorConfig(
+                        options=[HEALTH_CHECK_ACTIVE, HEALTH_CHECK_PASSIVE],
+                        mode=SelectSelectorMode.LIST,
+                        translation_key=CONF_HEALTH_CHECK_MODE,
+                    )
+                ),
+                data_entry_flow.Required(
+                    CONF_HEALTH_CHECK_INTERVAL,
+                    default=options.get(CONF_HEALTH_CHECK_INTERVAL, DEFAULT_HEALTH_CHECK_INTERVAL),
+                    visible=active,
+                ): _minutes(1440, 1),
+                data_entry_flow.Required(
+                    CONF_HEALTH_CHECK_COMMAND,
+                    default=options.get(CONF_HEALTH_CHECK_COMMAND, DEFAULT_HEALTH_CHECK_COMMAND),
+                    visible=active,
+                ): TextSelector(),
+                vol.Required(
+                    CONF_REPAIR_DELAY,
+                    default=options.get(CONF_REPAIR_DELAY, DEFAULT_REPAIR_DELAY),
+                ): _minutes(1440),
+            }
+        )
+        return self.async_show_form(step_id="init", data_schema=schema)

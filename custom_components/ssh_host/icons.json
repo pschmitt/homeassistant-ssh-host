@@ -11,6 +11,9 @@
     "sensor": {
       "command_latency": {
         "default": "mdi:timer-outline"
+      },
+      "forwards": {
+        "default": "mdi:transit-connection-variant"
       }
     }
   },

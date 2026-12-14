@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from datetime import timedelta
 from typing import Final
 
 DOMAIN: Final = "ssh_host"
@@ -22,10 +21,31 @@ DEFAULT_KEY_PATH: Final = "/config/.ssh/id_ed25519"
 DEFAULT_CONNECT_TIMEOUT: Final = 15
 DEFAULT_KEEPALIVE: Final = 30
 DEFAULT_COMMAND_TIMEOUT: Final = 60
-DEFAULT_SCAN_INTERVAL: Final = timedelta(minutes=5)
+# Options. Active: run the health check command on an interval. Passive: only
+# the commands other integrations and automations run tell whether a host works.
+CONF_HEALTH_CHECK_MODE: Final = "health_check_mode"
+CONF_HEALTH_CHECK_INTERVAL: Final = "health_check_interval"
+CONF_HEALTH_CHECK_COMMAND: Final = "health_check_command"
+CONF_REPAIR_DELAY: Final = "repair_delay"
+HEALTH_CHECK_ACTIVE: Final = "active"
+HEALTH_CHECK_PASSIVE: Final = "passive"
+DEFAULT_HEALTH_CHECK_MODE: Final = HEALTH_CHECK_ACTIVE
+DEFAULT_HEALTH_CHECK_INTERVAL: Final = 5  # minutes
+# ``true`` exists on every POSIX shell, including BusyBox.
+DEFAULT_HEALTH_CHECK_COMMAND: Final = "true"
+DEFAULT_REPAIR_DELAY: Final = 10  # minutes a failure must last before a repair
+HEALTH_CHECK_TIMEOUT: Final = 30
 
-# Health check command; ``true`` exists on every POSIX shell, including BusyBox.
-HEALTH_COMMAND: Final = "true"
+ISSUE_UNREACHABLE: Final = "unreachable"
+ISSUE_AUTH_FAILED: Final = "auth_failed"
+ISSUE_HOST_KEY_CHANGED: Final = "host_key_changed"
+ISSUE_HEALTH_CHECK_FAILED: Final = "health_check_failed"
+ISSUES: Final = (
+    ISSUE_UNREACHABLE,
+    ISSUE_AUTH_FAILED,
+    ISSUE_HOST_KEY_CHANGED,
+    ISSUE_HEALTH_CHECK_FAILED,
+)
 
 SERVICE_EXECUTE: Final = "execute"
 ATTR_DEVICE_ID: Final = "device_id"

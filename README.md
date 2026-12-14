@@ -22,10 +22,19 @@
   and reopened after it drops.
 - **`ssh_host.execute` action**: runs a command, optionally with standard
   input, and returns `stdout`, `stderr` and `exit_status`.
-- **Health entities**: a reachability binary sensor and a command latency
-  sensor per host.
+- **Health checks**: active (a command of your choice, `true` by default, on an
+  interval) or passive (only the commands other integrations run count). A
+  reachability binary sensor and a latency sensor per host.
+- **Repairs that close by themselves**: unreachable host, failed login, failing
+  health check and changed host key. A host key that changes during a reboot,
+  for example in an initrd SSH server before disk unlock, closes the repair
+  again once the pinned key is back; a key changed on purpose is pinned from
+  the repair.
+- **Port forwards**: local (`ssh -L`) and remote (`ssh -R`) forwards that
+  reopen after a reconnect, listed in an **SSH forwards** diagnostic sensor.
 - **API for other integrations**: run commands or forward ports through a
-  host the user picks. See [docs/developers.md](docs/developers.md).
+  host the user picks; their devices show as connected via the SSH host. See
+  [docs/developers.md](docs/developers.md).
 
 ## Install
 
