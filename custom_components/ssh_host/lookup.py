@@ -20,10 +20,16 @@ def async_get_ssh_host(hass: HomeAssistant, reference: str) -> SshHost:
     if entry is None:
         device = dr.async_get(hass).async_get(reference)
         if device is not None:
+            # HA 2026.12 gives a device one config entry; older versions a set.
+            entry_ids = (
+                [device.config_entry_id]
+                if hasattr(device, "config_entry_id")
+                else device.config_entries
+            )
             entry = next(
                 (
                     e
-                    for e_id in device.config_entries
+                    for e_id in entry_ids
                     if (e := hass.config_entries.async_get_entry(e_id)) and e.domain == DOMAIN
                 ),
                 None,
