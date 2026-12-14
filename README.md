@@ -38,7 +38,8 @@
   health check and changed host key. A host key that changes during a reboot,
   for example in an initrd SSH server before disk unlock, closes the repair
   again once the pinned key is back; a key changed on purpose is pinned from
-  the repair.
+  the repair. A host marked **Not always on** (a laptop, a KVM that is often
+  off) raises no repair for being unreachable.
 - **Port forwards**: local (`ssh -L`) and remote (`ssh -R`) forwards that
   reopen after a reconnect, listed in an **SSH forwards** diagnostic sensor.
 - **API for other integrations**: run commands or forward ports through a

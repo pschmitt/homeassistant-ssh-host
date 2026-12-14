@@ -274,12 +274,14 @@
           "health_check_mode": "Health check",
           "health_check_interval": "Interval",
           "health_check_command": "Command",
-          "repair_delay": "Repair delay"
+          "repair_delay": "Repair delay",
+          "ephemeral": "Not always on"
         },
         "data_description": {
           "health_check_interval": "How often the command runs.",
           "health_check_command": "Runs on the host; a non-zero exit status counts as a failure. `true` only checks that SSH works.",
-          "repair_delay": "How long a failure must last before a repair is raised. Repairs close by themselves once the host works again."
+          "repair_delay": "How long a failure must last before a repair is raised. Repairs close by themselves once the host works again.",
+          "ephemeral": "For a host that is often off, such as a laptop: being unreachable raises no repair. A failed login, a failing health check or a changed host key still do."
         }
       }
     }

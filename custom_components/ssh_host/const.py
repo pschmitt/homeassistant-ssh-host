@@ -29,6 +29,8 @@ CONF_HEALTH_CHECK_MODE: Final = "health_check_mode"
 CONF_HEALTH_CHECK_INTERVAL: Final = "health_check_interval"
 CONF_HEALTH_CHECK_COMMAND: Final = "health_check_command"
 CONF_REPAIR_DELAY: Final = "repair_delay"
+# The host is not always on: being unreachable raises no repair.
+CONF_EPHEMERAL: Final = "ephemeral"
 HEALTH_CHECK_ACTIVE: Final = "active"
 HEALTH_CHECK_PASSIVE: Final = "passive"
 DEFAULT_HEALTH_CHECK_MODE: Final = HEALTH_CHECK_ACTIVE

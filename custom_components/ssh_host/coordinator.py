@@ -29,6 +29,7 @@ from .client import (
     fingerprint,
 )
 from .const import (
+    CONF_EPHEMERAL,
     CONF_HEALTH_CHECK_COMMAND,
     CONF_HEALTH_CHECK_INTERVAL,
     CONF_HEALTH_CHECK_MODE,
@@ -106,6 +107,9 @@ class SshHostCoordinator(DataUpdateCoordinator[SshHostHealth]):
         self.health_command: str = (
             options.get(CONF_HEALTH_CHECK_COMMAND) or DEFAULT_HEALTH_CHECK_COMMAND
         )
+        self.ephemeral = bool(options.get(CONF_EPHEMERAL, False))
+        if self.ephemeral:
+            ir.async_delete_issue(hass, DOMAIN, issue_id(ISSUE_UNREACHABLE, entry.entry_id))
         self.repair_delay = timedelta(
             minutes=int(options.get(CONF_REPAIR_DELAY, DEFAULT_REPAIR_DELAY))
         )
@@ -260,6 +264,11 @@ class SshHostCoordinator(DataUpdateCoordinator[SshHostHealth]):
             placeholders["command"] = self.health_command
         else:
             kind = ISSUE_UNREACHABLE
+            if self.ephemeral:
+                # Not always on: being offline is expected, not a problem.
+                ir.async_delete_issue(self.hass, DOMAIN, issue_id(kind, entry.entry_id))
+                _LOGGER.debug("%s is unreachable (not always on): %s", self.host.label, error)
+                return
         if self._error is None:
             return  # recovered while fetching the key
         async_delete_issues(self.hass, entry.entry_id, keep=kind)

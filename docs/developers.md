@@ -70,6 +70,8 @@ and reopens them on the same ports.
 
 Every operation counts towards the host's health: failures raise a repair
 once they last longer than the repair delay, and the next success removes it.
+A host marked "Not always on" (`ephemeral` option) raises no repair for being
+unreachable.
 A command that exits non-zero or times out still counts as a success, because
 the host answered.
 

@@ -39,6 +39,7 @@ from .client import (
     parse_hosts,
 )
 from .const import (
+    CONF_EPHEMERAL,
     CONF_FALLBACK_HOSTS,
     CONF_HEALTH_CHECK_COMMAND,
     CONF_HEALTH_CHECK_INTERVAL,
@@ -293,6 +294,7 @@ class SshHostOptionsFlow(OptionsFlow):
                     user_input.get(CONF_HEALTH_CHECK_COMMAND) or DEFAULT_HEALTH_CHECK_COMMAND
                 ).strip(),
                 CONF_REPAIR_DELAY: int(user_input[CONF_REPAIR_DELAY]),
+                CONF_EPHEMERAL: bool(user_input.get(CONF_EPHEMERAL, False)),
             }
             return self.async_create_entry(data=data)
 
@@ -324,6 +326,10 @@ class SshHostOptionsFlow(OptionsFlow):
                     CONF_REPAIR_DELAY,
                     default=options.get(CONF_REPAIR_DELAY, DEFAULT_REPAIR_DELAY),
                 ): _minutes(1440),
+                vol.Required(
+                    CONF_EPHEMERAL,
+                    default=options.get(CONF_EPHEMERAL, False),
+                ): BooleanSelector(),
             }
         )
         return self.async_show_form(step_id="init", data_schema=schema)
